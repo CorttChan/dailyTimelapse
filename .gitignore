@@ -3,6 +3,10 @@ __pycache__/
 *.py[cod]
 *$py.class
 
+# Private files
+config.yml
+timelapse.service
+
 # C extensions
 *.so
 
