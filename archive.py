@@ -224,6 +224,20 @@ def merge_to_video(dir_path):
     return output_path
 
 
+def update_manually():
+    """上传指定日期文件"""
+    logging.info("开始执行归档文件上传")
+    token = get_token(config["APP_CLIENT_ID"], config["SCOPES"])
+    for name in os.listdir(archive_path):
+        file = os.path.join(archive_path, name)
+        try:
+            if large_upload(file, token):
+                os.remove(file)
+        except requests.HTTPError as e:
+            logging.error(e)
+            logging.error(f"文件上传失败: {os.path.basename(file)}")
+
+
 def main(re_auth=False):
     # 查找上一天日期的文件夹
     prev_day_time = datetime.now() + timedelta(days=-1)
@@ -245,19 +259,14 @@ def main(re_auth=False):
     video_file = merge_to_video(dir_path)
 
     token = get_token(config["APP_CLIENT_ID"], config["SCOPES"], re_auth=re_auth)
-    try:
-        if large_upload(video_file, token):
-            os.remove(video_file)
-    except requests.HTTPError as e:
-        logging.error(e)
-        logging.error(f"文件上传失败: {os.path.basename(video_file)}")
 
-    try:
-        if large_upload(archive_file, token):
-            os.remove(archive_file)
-    except requests.HTTPError as e:
-        logging.error(e)
-        logging.error(f"文件上传失败: {os.path.basename(archive_file)}")
+    for file in (video_file, archive_file):
+        try:
+            if large_upload(file, token):
+                os.remove(file)
+        except requests.HTTPError as e:
+            logging.error(e)
+            logging.error(f"文件上传失败: {os.path.basename(file)}")
 
     delete()
 
@@ -267,6 +276,12 @@ def main(re_auth=False):
 if __name__ == '__main__':
     parser = argparse.ArgumentParser(description="间隔拍摄文件自动归档上传程序")
     parser.add_argument('-r', '--re_auth', action="store_true",
-                        help="重新授权,用于onedrive令牌失效时的手动确认并补充上传之前失败的文件")
+                        help="重新授权,用于onedrive令牌失效时的手动确认并补充上传之前失败的文件.")
+    parser.add_argument('-m', '--manually', action="store_true",
+                        help="手动执行上传, 用于执行计划任务时失败的上传文件.")
+
     args = parser.parse_args()
-    main(re_auth=args.re_auth)
+    if args.manually:
+        update_manually()
+    else:
+        main(re_auth=args.re_auth)
